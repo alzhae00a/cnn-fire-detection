@@ -32,8 +32,10 @@ class FireClassifier:
             np.asarray(Image.fromarray(f).resize((self.size, self.size), Image.BILINEAR))
             for f in frames
         ]).astype("float32")
-        return [dict(zip(self.classes, map(float, row)))
-                for row in np.asarray(self.model(batch, training=False))]
+        if len(batch) == 1:      # صورة واحدة أبطأ بنحو 7 مرات من صورتين في TensorFlow على المعالج
+            batch = np.repeat(batch, 2, axis=0)
+        rows = np.asarray(self.model(batch, training=False))[:len(frames)]
+        return [dict(zip(self.classes, map(float, row))) for row in rows]
 
 
 def flame_area(frame):
