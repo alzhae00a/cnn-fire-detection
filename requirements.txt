@@ -1,0 +1,12 @@
+tensorflow
+opencv-python
+numpy
+pandas
+pillow
+scipy
+scikit-learn
+matplotlib
+requests
+pyarrow
+pyyaml
+jupyter

@@ -1,0 +1,61 @@
+{
+  "classes": [
+    "Fire",
+    "Smoke",
+    "Normal",
+    "Dust",
+    "Steam",
+    "ControlledFire",
+    "HotWork"
+  ],
+  "image_size": 224,
+  "threshold": 0.7474,
+  "test_accuracy": 0.9071,
+  "scratch_accuracy": 0.6483,
+  "alarm_rate_by_class": {
+    "Fire": 0.969,
+    "Smoke": 0.739,
+    "Normal": 0.028,
+    "Dust": 0.017,
+    "Steam": 0.0,
+    "ControlledFire": 0.018,
+    "HotWork": 0.0
+  },
+  "repeated_far_camera": {
+    "Smoke": [
+      77,
+      0.351
+    ],
+    "Normal": [
+      112,
+      0.286
+    ]
+  },
+  "conditions": {
+    "عادي": [
+      0.969,
+      0.739,
+      0.023
+    ],
+    "إضاءة ضعيفة": [
+      0.928,
+      0.693,
+      0.015
+    ],
+    "أبيض وأسود (ليلي)": [
+      0.85,
+      0.682,
+      0.028
+    ],
+    "دقة منخفضة": [
+      0.955,
+      0.705,
+      0.122
+    ],
+    "تشويش": [
+      0.803,
+      0.08,
+      0.009
+    ]
+  }
+}

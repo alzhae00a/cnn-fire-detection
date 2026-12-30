@@ -1,0 +1,26 @@
+# انسخ هذا الملف إلى config.yaml ثم عدّله
+site_name: مبنى الكلية
+
+cameras:            # source: رقم كاميرا الجهاز، أو رابط RTSP، أو مسار فيديو
+  - name: كاميرا المدخل
+    source: 0
+    environment: داخلي
+    location: الدور الأرضي
+    allow_controlled_fire: true   # false في الأماكن التي تُمنع فيها أي نار، مثل مستودع الوقود
+  # - name: كاميرا المستودع
+  #   source: rtsp://USER:PASS@192.168.1.20:554/stream1
+  #   environment: مستودع
+  #   location: الجهة الشمالية
+
+detection:
+  confirmations: 3            # عدد مرات التحقق قبل الإنذار
+  seconds_between_checks: 2   # الفاصل بين كل تحققين
+  scan_every_seconds: 0.5     # كل كم ثانية تُفحص اللقطات
+  cooldown_seconds: 300       # لا يتكرر إنذار الكاميرا نفسها قبل 5 دقائق
+  hot_work_repeat_seconds: 600   # كل كم ثانية يتكرر تسجيل اللحام والقطع للكاميرا نفسها
+  threshold: null             # null = الحد المختار أثناء التدريب
+
+whatsapp:
+  template: fire_alert        # اسم القالب المعتمد في حساب Meta
+  language: ar
+  api_version: v26.0

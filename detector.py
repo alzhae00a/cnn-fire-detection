@@ -1,0 +1,110 @@
+"""نموذج كشف الحريق + قاعدة التحقق ثلاث مرات."""
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+
+@dataclass
+class Check:
+    """نتيجة تحقق واحد: الوقت ودرجة الخطر واللقطة (RGB)."""
+    time: float
+    score: float
+    frame: np.ndarray
+
+
+class FireClassifier:
+    """يحمّل النموذج المدرَّب ويرجع احتمال كل فئة لكل لقطة."""
+
+    def __init__(self, model_dir="model"):
+        from tensorflow import keras  # استيراد متأخر لأن TensorFlow بطيء التحميل
+        model_dir = Path(model_dir)
+        info = json.loads((model_dir / "model_info.json").read_text(encoding="utf-8"))
+        self.model = keras.models.load_model(model_dir / "fire_model.keras")
+        self.size = info["image_size"]
+        self.threshold = info["threshold"]
+        self.classes = info["classes"]
+
+    def predict(self, frames):
+        batch = np.stack([
+            np.asarray(Image.fromarray(f).resize((self.size, self.size), Image.BILINEAR))
+            for f in frames
+        ]).astype("float32")
+        return [dict(zip(self.classes, map(float, row)))
+                for row in np.asarray(self.model(batch, training=False))]
+
+
+def flame_area(frame):
+    """نسبة البكسلات التي لونها لون لهب (برتقالي أو أصفر ساطع)."""
+    r, g, b = (frame[..., i].astype(np.int16) for i in range(3))
+    return float(((r > 180) & (r >= g) & (g > b) & (r - b > 90)).mean())
+
+
+@dataclass
+class RiskRule:
+    """يحوّل احتمالات النموذج إلى درجة خطر واحدة لكل كاميرا.
+
+    الخطر = احتمال النار + احتمال الدخان. الغبار والبخار لا يُحسبان.
+    النار تحت السيطرة (موقد، فرن، ولاعة، مدفأة) لا تُنذر، إلا إذا كبر لهبها
+    `growth` أضعاف حجمه المعتاد في الكاميرا نفسها، فتُعامل كحريق.
+    """
+    threshold: float
+    allow_controlled: bool = True
+    growth: float = 3.0
+    min_area: float = 0.05
+    memory: float = 60.0             # ينسى الحجم المعتاد إذا غابت النار هذه المدة
+    usual: float | None = None
+    last_seen: float = 0.0
+
+    def assess(self, probs, frame, now):
+        """يرجع (درجة الخطر، النوع)."""
+        danger = probs["Fire"] + probs["Smoke"]
+        kind = "حريق" if probs["Fire"] >= probs["Smoke"] else "دخان"
+        controlled = probs.get("ControlledFire", 0.0)
+        if not self.allow_controlled:
+            return danger + controlled, "نار ممنوعة في هذا المكان" if controlled > danger else kind
+        if danger >= self.threshold:
+            return danger, kind
+        if max(probs, key=probs.get) == "ControlledFire":
+            area = flame_area(frame)
+            if self.usual is None or now - self.last_seen > self.memory:
+                self.usual = area
+            self.last_seen = now
+            if area >= max(self.min_area, self.growth * self.usual):
+                return max(controlled, self.threshold), "نار خرجت عن السيطرة"
+            self.usual = 0.95 * self.usual + 0.05 * min(area, 1.5 * self.usual + 0.002)
+        return danger, kind
+
+
+@dataclass
+class Confirmer:
+    """لا يؤكد الحريق إلا بعد `needed` تحققات إيجابية متتالية.
+
+    - الفاصل بين كل تحققين `gap` ثانية على الأقل، حتى لا تُحسب لحظة واحدة ثلاث مرات.
+    - أي نتيجة سلبية بينها تعيد العدّ من الصفر.
+    - إذا انقطعت الكاميرا أكثر من `max_gap` ثانية يبدأ العدّ من جديد.
+    """
+    threshold: float
+    needed: int = 3
+    gap: float = 2.0
+    max_gap: float = 15.0
+    checks: list = field(default_factory=list)
+
+    def update(self, score, frame, now):
+        """يرجع قائمة التحققات عند تأكد الحريق، وإلا None."""
+        if score < self.threshold:
+            self.checks = []
+            return None
+        if self.checks:
+            waited = now - self.checks[-1].time
+            if waited < self.gap:
+                return None
+            if waited > self.max_gap:
+                self.checks = []
+        self.checks.append(Check(now, float(score), frame.copy()))
+        if len(self.checks) < self.needed:
+            return None
+        confirmed, self.checks = self.checks, []
+        return confirmed
