@@ -29,11 +29,12 @@ def load_env(path=HERE / ".env"):
 class Camera(threading.Thread):
     """يقرأ الكاميرا باستمرار ويحتفظ بأحدث لقطة فقط، ويعيد الاتصال إذا انقطعت."""
 
-    def __init__(self, name, source, environment="", location="", allow_controlled_fire=True):
+    def __init__(self, name, source, environment="", location="", allow_controlled_fire=True,
+                 allow_hot_work=False):
         super().__init__(daemon=True)
         self.camera_name, self.source = name, source
         self.environment, self.location = environment, location
-        self.allow_controlled_fire = allow_controlled_fire
+        self.allow_controlled_fire, self.allow_hot_work = allow_controlled_fire, allow_hot_work
         self.is_file = isinstance(source, str) and Path(source).is_file()
         self.frame, self.lock, self.finished = None, threading.Lock(), False
 
@@ -80,7 +81,8 @@ class Monitor:
         alerts = []
         threshold = self.settings.get("threshold") or self.classifier.threshold
         for (cam, frame), probs in zip(ready, self.classifier.predict([f for _, f in ready])):
-            rule = self.rules.setdefault(cam.camera_name, RiskRule(threshold, cam.allow_controlled_fire))
+            rule = self.rules.setdefault(cam.camera_name, RiskRule(
+                threshold, cam.allow_controlled_fire, cam.allow_hot_work))
             score, kind = rule.assess(probs, frame, now)
             conf = self.confirmers.setdefault(cam.camera_name, Confirmer(
                 threshold=threshold, needed=self.settings["confirmations"], gap=self.settings["seconds_between_checks"]))
@@ -98,7 +100,7 @@ class Monitor:
         return alerts
 
     def watch_hot_work(self, cam, prob, frame, now):
-        """لحام أو قطع أو شرار: تنبيه يُسجَّل فقط، بلا إنذار حريق ولا واتساب."""
+        """لحام أو قطع أو شرار في كاميرا ورشة: تنبيه يُسجَّل فقط، بلا إنذار حريق ولا واتساب."""
         conf = self.hot_confirmers.setdefault(cam.camera_name, Confirmer(
             threshold=0.5, needed=self.settings["confirmations"], gap=self.settings["seconds_between_checks"]))
         repeat = self.settings.get("hot_work_repeat_seconds", 600)

@@ -32,6 +32,7 @@ def flame(share):
 class FakeCamera:
     environment, location = "مستودع", "الجهة الشمالية"
     allow_controlled_fire = True
+    allow_hot_work = False
 
     def __init__(self, name="كاميرا 1"):
         self.camera_name = name
@@ -135,7 +136,7 @@ class MonitorTest(unittest.TestCase):
 
     def test_hot_work_is_logged_only(self):
         cam = FakeCamera()
-        cam.allow_controlled_fire = False            # حتى في الأماكن التي تُمنع فيها النار
+        cam.allow_hot_work = True                    # كاميرا ورشة
         self.clf.result = probs(HotWork=.9)
         for t in range(0, 100, 2):
             self.assertEqual(self.m.step([cam], now=1e9 + t), [])
@@ -143,10 +144,18 @@ class MonitorTest(unittest.TestCase):
         lines = (Path(self.tmp.name) / "hot_work_log.csv").read_text(encoding="utf-8-sig").splitlines()
         self.assertEqual(len(lines), 2)              # العنوان وسطر واحد
 
+    def test_hot_work_outside_workshop_alerts(self):
+        self.clf.result = probs(HotWork=.9)
+        hits = [self.m.step([FakeCamera("مطبخ")], now=1e9 + t) for t in (0, 2, 4)]
+        self.assertEqual(hits, [[], [], ["مطبخ"]])
+        self.clf.result = probs(HotWork=.45)         # رأي غير مؤكد
+        self.assertEqual([self.m.step([FakeCamera("بهو")], now=1e9 + t) for t in (0, 2, 4, 6)], [[]] * 4)
+
     def test_fire_during_hot_work_alerts(self):
         for name in ("Fire", "Smoke"):
             self.clf.result = probs(HotWork=.9)
             cam = FakeCamera(name)
+            cam.allow_hot_work = True
             self.m.step([cam], now=1e9)
             self.clf.result = probs(HotWork=.1, **{name: .85})
             hits = [self.m.step([cam], now=1e9 + t) for t in (2, 4, 6)]

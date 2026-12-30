@@ -62,9 +62,13 @@ class RiskRule:
     الخطر = احتمال النار + احتمال الدخان. الغبار والبخار لا يُحسبان.
     النار تحت السيطرة (موقد، فرن، ولاعة، مدفأة) لا تُنذر، إلا إذا كبر لهبها
     `growth` أضعاف حجمه المعتاد في الكاميرا نفسها، فتُعامل كحريق.
+    الأعمال الساخنة (لحام، قطع، شرار) تُسجَّل فقط في كاميرات الورش (`allow_hot_work`).
+    في غيرها تُنذر، لأن لهب الحريق داخل المباني يشبه وهج اللحام.
     """
     threshold: float
     allow_controlled: bool = True
+    allow_hot_work: bool = False
+    hot_threshold: float = 0.6
     growth: float = 3.0
     min_area: float = 0.05
     memory: float = 60.0             # ينسى الحجم المعتاد إذا غابت النار هذه المدة
@@ -76,6 +80,9 @@ class RiskRule:
         danger = probs["Fire"] + probs["Smoke"]
         kind = "حريق" if probs["Fire"] >= probs["Smoke"] else "دخان"
         controlled = probs.get("ControlledFire", 0.0)
+        hot = danger + probs.get("HotWork", 0.0)
+        if not self.allow_hot_work and max(probs, key=probs.get) == "HotWork" and hot >= self.hot_threshold:
+            return max(hot, self.threshold), "لهب أو شرار غير متوقع"
         if not self.allow_controlled:
             return danger + controlled, "نار ممنوعة في هذا المكان" if controlled > danger else kind
         if danger >= self.threshold:
