@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 import whatsapp
-from detector import Confirmer, RiskRule
+from detector import Confirmer, FireClassifier, RiskRule
 from monitor import Monitor
 
 FRAME = np.full((120, 160, 3), 90, np.uint8)
@@ -151,6 +151,26 @@ class MonitorTest(unittest.TestCase):
             self.clf.result = probs(HotWork=.1, **{name: .85})
             hits = [self.m.step([cam], now=1e9 + t) for t in (2, 4, 6)]
             self.assertEqual(hits, [[], [], [name]])
+
+
+class TwoModelsTest(unittest.TestCase):
+    def setUp(self):
+        self.c = FireClassifier.__new__(FireClassifier)
+        self.c.classes, self.c.threshold = ["Fire", "Smoke", "Normal", "HotWork"], 0.8
+
+    def test_either_model_can_raise_alarm(self):
+        a, b = np.array([[.1, 0, .9, 0], [.5, .4, .1, 0]]), np.array([[.9, 0, 0, .1], [.0, .0, 1, 0]])
+        out = self.c.combine([a, b])
+        self.assertTrue(np.allclose(out, [b[0], a[1]]))
+
+    def test_average_when_no_danger(self):
+        out = self.c.combine([np.array([[.7, 0, .3, 0]]), np.array([[.1, 0, .1, .8]])])
+        self.assertTrue(np.allclose(out, [[.4, 0, .2, .4]]))
+        self.assertLess(out[0, :2].sum(), self.c.threshold)
+
+    def test_one_model_unchanged(self):
+        a = np.array([[.2, .1, .7, 0]])
+        self.assertTrue(np.allclose(self.c.combine([a]), a))
 
 
 class WhatsAppTest(unittest.TestCase):

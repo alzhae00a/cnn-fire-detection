@@ -41,9 +41,12 @@ CATEGORIES = {
     "Fire": {"Building fires": 60, "Burning buildings": 100, "House fires": 60, "Vehicle fires": 60,
              "Burning automobiles": 60, "+Building fires": 160},
     "Smoke": {"Smoke": 100, "Smoke plumes": 60, "+Smoke": 200},
+    # مشاهد ليلية سليمة: أضواء السيارات والشوارع المبللة كانت تُحسب حريقًا
+    "Normal": {"Automobiles at night": 100, "Light trails": 100, "Rain at night": 150, "Streets at night": 100,
+               "Buses at night": 80, "Petrol stations at night": 40, "+Streets at night": 100},
 }
 # حد التنزيل لكل فئة: (عدد الصور، الحجم بالميجابايت). الفئات غير المذكورة اكتمل تنزيلها
-LIMITS = {"HotWork": (700, 45), "Fire": (300, 18), "Smoke": (200, 12)}
+LIMITS = {"HotWork": (700, 45), "Fire": (300, 18), "Smoke": (200, 12), "Normal": (400, 28)}
 INTERVAL = 6                         # ثوانٍ بين كل طلبين، لأن ويكيميديا تحد عدد الطلبات
 
 session = requests.Session()

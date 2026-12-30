@@ -16,13 +16,17 @@ class Check:
 
 
 class FireClassifier:
-    """يحمّل النموذج المدرَّب ويرجع احتمال كل فئة لكل لقطة."""
+    """يحمّل النموذج (أو النموذجين) ويرجع احتمال كل فئة لكل لقطة.
+
+    إذا كان هناك نموذجان يكفي أن يكتشف أحدهما الخطر: الأول أقوى في الحرائق الخارجية
+    والليلية، والثاني تدرّب على حرائق داخل المباني.
+    """
 
     def __init__(self, model_dir="model"):
         from tensorflow import keras  # استيراد متأخر لأن TensorFlow بطيء التحميل
         model_dir = Path(model_dir)
         info = json.loads((model_dir / "model_info.json").read_text(encoding="utf-8"))
-        self.model = keras.models.load_model(model_dir / "fire_model.keras")
+        self.models = [keras.models.load_model(model_dir / name) for name in info.get("models", ["fire_model.keras"])]
         self.size = info["image_size"]
         self.threshold = info["threshold"]
         self.classes = info["classes"]
@@ -34,8 +38,15 @@ class FireClassifier:
         ]).astype("float32")
         if len(batch) == 1:      # صورة واحدة أبطأ بنحو 7 مرات من صورتين في TensorFlow على المعالج
             batch = np.repeat(batch, 2, axis=0)
-        rows = np.asarray(self.model(batch, training=False))[:len(frames)]
+        rows = self.combine([np.asarray(m(batch, training=False))[:len(frames)] for m in self.models])
         return [dict(zip(self.classes, map(float, row))) for row in rows]
+
+    def combine(self, outputs):
+        """إذا وصل أعلى خطر إلى الحد نأخذ رأي النموذج الذي اكتشفه، وإلا متوسط الرأيين."""
+        outputs = np.stack(outputs)                                  # (نموذج، لقطة، فئة)
+        danger = outputs[..., [self.classes.index("Fire"), self.classes.index("Smoke")]].sum(-1)
+        strongest = outputs[danger.argmax(0), np.arange(outputs.shape[1])]
+        return np.where((danger.max(0) >= self.threshold)[:, None], strongest, outputs.mean(0))
 
 
 def flame_area(frame):

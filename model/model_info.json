@@ -9,16 +9,16 @@
     "HotWork"
   ],
   "image_size": 224,
-  "threshold": 0.7474,
+  "threshold": 0.8207,
   "test_accuracy": 0.9071,
   "scratch_accuracy": 0.6483,
   "alarm_rate_by_class": {
-    "Fire": 0.969,
+    "Fire": 0.964,
     "Smoke": 0.739,
-    "Normal": 0.028,
-    "Dust": 0.017,
-    "Steam": 0.0,
-    "ControlledFire": 0.018,
+    "Normal": 0.03,
+    "Dust": 0.0,
+    "Steam": 0.038,
+    "ControlledFire": 0.036,
     "HotWork": 0.0
   },
   "repeated_far_camera": {
@@ -57,5 +57,11 @@
       0.08,
       0.009
     ]
-  }
+  },
+  "models": [
+    "fire_model.keras",
+    "fire_model_indoor.keras"
+  ],
+  "single_model_threshold": 0.7474,
+  "note": "test_accuracy و conditions للنموذج الأول وحده، و alarm_rate_by_class للنموذجين معًا"
 }
