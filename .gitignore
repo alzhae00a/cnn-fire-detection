@@ -4,3 +4,4 @@ alerts/
 __pycache__/
 .ipynb_checkpoints/
 wikimedia_candidates.csv
+test_images/
